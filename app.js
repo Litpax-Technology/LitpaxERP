@@ -3103,13 +3103,57 @@ if (!g[no]) g[no] = { dcNo: d['DC No'], date: d['Date'], orderId: d['Order ID'],
   return g;
 }
 
+function setDCRangeBtn(preset) {
+  document.querySelectorAll('.dc-range-btn').forEach(b => b.classList.remove('btn-primary'));
+  const btn = document.getElementById('dc-range-' + preset + '-btn');
+  if (btn) btn.classList.add('btn-primary');
+}
+
+function setDCRange(preset) {
+  const today = new Date();
+  let from = null, to = null;
+  if (preset === 'today') { from = today; to = today; }
+  else if (preset === 'thismonth') { from = new Date(today.getFullYear(), today.getMonth(), 1); to = today; }
+  else if (preset === 'lastmonth') {
+    from = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    to   = new Date(today.getFullYear(), today.getMonth(), 0);
+  }
+  document.getElementById('dc-from').value = from ? toInputDateStr(from) : '';
+  document.getElementById('dc-to').value   = to   ? toInputDateStr(to)   : '';
+  setDCRangeBtn(preset);
+  renderRecentChallans();
+}
+
 function renderRecentChallans() {
   const el = document.getElementById('dcRecent');
-  setText('dc-count', Object.keys(groupDC()).length);
-  if (!el) return;
   const g = groupDC();
-  const nos = Object.keys(g).sort((a, b) => Number(b) - Number(a)).slice(0, 30);
-  if (!nos.length) { el.innerHTML = '<div style="text-align:center;padding:14px;color:var(--text3);font-size:13px;">Abhi koi challan nahi bana</div>'; return; }
+  setText('dc-count', Object.keys(g).length);
+  if (!el) return;
+
+  const fv = (document.getElementById('dc-from') || {}).value || '';
+  const tv = (document.getElementById('dc-to') || {}).value || '';
+  const q  = ((document.getElementById('dc-search') || {}).value || '').trim().toLowerCase();
+  const fromTs = fv ? parseDMY(fv) : 0;
+  const toTs   = tv ? parseDMY(tv) : 0;
+
+  const nos = Object.keys(g).filter(no => {
+    const c = g[no];
+    if (fromTs || toTs) {
+      const ts = parseDMY(c.date);
+      if (!ts) return false;
+      if (fromTs && ts < fromTs) return false;
+      if (toTs && ts > toTs) return false;
+    }
+    if (q) {
+      const hay = [c.dcNo, c.orderId, c.customer, c.billNo, c.note].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a, b) => Number(b) - Number(a));
+
+  setText('dc-shown', nos.length);
+  if (!nos.length) { el.innerHTML = '<div style="text-align:center;padding:14px;color:var(--text3);font-size:13px;">Is filter me koi challan nahi</div>'; return; }
+
   el.innerHTML = nos.map(no => {
     const c = g[no];
     const totQty = c.items.reduce((s, x) => s + (parseFloat(x.qty) || 0), 0);
@@ -3117,7 +3161,7 @@ function renderRecentChallans() {
     return `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;background:var(--surface);">
       <div>
         <div style="font-size:13px;font-weight:600;color:var(--text);">📄 DC #${c.dcNo} <span style="font-size:11px;color:var(--text3);font-weight:400;margin-left:6px;">${c.orderId || ''} · ${c.items.length} item</span></div>
-        <div style="font-size:11px;color:var(--text3);">${fmtDisplayDate(c.date || '')} · ${c.customer || ''} · Qty: ${totQty}${totAmt ? ' · ₹' + fmt(totAmt) : ''}${c.note ? ' · ' + c.note : ''}</div>
+        <div style="font-size:11px;color:var(--text3);">${fmtDisplayDate(c.date || '')} · ${c.customer || ''} · Qty: ${totQty}${totAmt ? ' · ₹' + fmt(totAmt) : ''}${c.billNo ? ' · Bill: ' + c.billNo : ''}${c.note ? ' · ' + c.note : ''}</div>
       </div>
       <button class="btn btn-sm btn-info" onclick="reprintChallan('${no}')">🖨️ Reprint</button>
     </div>`;
