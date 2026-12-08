@@ -1773,6 +1773,12 @@ function prodLiveStatus(p) {
   return (t > 0 && q >= t) ? 'Completed' : (q > 0 || p['Production Start Actual']) ? 'In Progress' : 'Pending';
 }
 
+// Jitna ban chuka hai usme se billing baaki
+function prodBillPending(p) {
+  const produced = parseFloat(p['Produced Qty']) || 0;
+  return produced > (prodBilledMap[p['Item ID']] || 0);
+}
+
 function loadProduction() {
   api({ action: 'getProductionBundle' }, r => {
     if (!r.success) { document.getElementById('prodTable').innerHTML = `<tr><td colspan="22"><div class="empty"><div class="empty-ico">⚙️</div><div class="empty-txt">No production records</div></div></td></tr>`; return; }
@@ -1789,6 +1795,7 @@ function loadProduction() {
     setText('ppc-pending', pendingCount);
     setText('ppc-inprog', inprogCount);
     setText('ppc-completed', doneCount);
+    setText('ppc-billpending', allProd.filter(prodBillPending).length);
     if (!allProd.length) { document.getElementById('prodTable').innerHTML = `<tr><td colspan="22"><div class="empty"><div class="empty-ico">⚙️</div><div class="empty-txt">No records yet</div></div></td></tr>`; return; }
     renderProduction(prodBilledMap);
   });
@@ -1817,6 +1824,7 @@ function renderProduction(billedMap) {
     if (prodFilter === 'pending')         list = allProd.filter(p => prodLiveStatus(p) === 'Pending');
     else if (prodFilter === 'inprogress') list = allProd.filter(p => prodLiveStatus(p) === 'In Progress');
     else if (prodFilter === 'completed')  list = allProd.filter(p => prodLiveStatus(p) === 'Completed');
+    else if (prodFilter === 'billpending') list = allProd.filter(prodBillPending);
     if (!list.length) { document.getElementById('prodTable').innerHTML = `<tr><td colspan="22"><div class="empty"><div class="empty-ico">⚙️</div><div class="empty-txt">Is filter mein koi item nahi</div></div></td></tr>`; return; }
     const prodGroups = {};
     const prodSeq = [];
@@ -3503,6 +3511,11 @@ function accStatus(a) {
   return (typeof pd === 'object' ? (pd.status || 'Pending') : (pd || 'Pending'));
 }
 
+// Jitna ban chuka hai usme se billing baaki
+function accBillPending(a) {
+  return (parseFloat(a['Produced Qty']) || 0) > (parseFloat(a['Billed Qty']) || 0);
+}
+
 function filterAccounts(f, el) {
   accFilter = f;
   document.querySelectorAll('#accPipeline .pipe-node').forEach(n => n.classList.remove('active'));
@@ -3572,11 +3585,13 @@ function renderAccounts(data, prodMap, orderValMap) {
   setText('apc-pending', allAccounts.filter(a => accStatus(a) === 'Pending').length);
   setText('apc-inprog',  allAccounts.filter(a => accStatus(a) === 'In Progress').length);
   setText('apc-completed', allAccounts.filter(a => accStatus(a) === 'Completed').length);
+  setText('apc-billpending', allAccounts.filter(accBillPending).length);
 
   // Production-status filter
   if (accFilter === 'pending')         data = data.filter(a => accStatus(a) === 'Pending');
   else if (accFilter === 'inprogress') data = data.filter(a => accStatus(a) === 'In Progress');
   else if (accFilter === 'completed')  data = data.filter(a => accStatus(a) === 'Completed');
+  else if (accFilter === 'billpending') data = data.filter(accBillPending);
 
   if (!data.length) {
     document.getElementById('accountsTable').innerHTML = '<tr><td colspan="22"><div class="empty"><div class="empty-ico">💰</div><div class="empty-txt">Is filter mein koi record nahi</div></div></td></tr>';
